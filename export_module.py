@@ -19,13 +19,14 @@ class ExportModule:
         self._write_row(pdf, "Product", "Wholesale", "Retail")
         pdf.set_font("Helvetica", size=12)
         for product in products:
-            self._write_row(pdf, product.name(), f"{product.wholesale():.0f}", f"{product.retail():.0f}")
+            self._write_row(pdf, product.name(), f"{product.wholesale():g}", f"{product.retail():g}")
         pdf.output(path)
         count = len(products)
         return count
 
     def _write_row(self, pdf, name, wholesale, retail):
-        pdf.cell(110, 8, name, border=1)
-        pdf.cell(40, 8, wholesale, border=1)
-        pdf.cell(40, 8, retail, border=1)
+        name = name.encode("latin-1", "replace").decode("latin-1")
+        pdf.cell(130, 8, name, border=1)
+        pdf.cell(30, 8, wholesale, border=1)
+        pdf.cell(30, 8, retail, border=1)
         pdf.ln()
