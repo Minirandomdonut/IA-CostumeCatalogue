@@ -4,8 +4,8 @@
     "category": "Dia de Muertos",
     "supplier": "Supplier A",
     "cost": 275,
-    "wholesale": 0,
-    "retail": null,
+    "wholesale": 400,
+    "retail": 460,
     "photo_path": null,
     "manual_retail": false
   },
@@ -14,8 +14,8 @@
     "category": "Regional",
     "supplier": "Supplier B",
     "cost": 200,
-    "wholesale": 0,
-    "retail": null,
+    "wholesale": 290,
+    "retail": 335,
     "photo_path": null,
     "manual_retail": false
   },
@@ -24,7 +24,7 @@
     "category": "Regional",
     "supplier": "Supplier B",
     "cost": 180,
-    "wholesale": 0,
+    "wholesale": 265,
     "retail": 400,
     "photo_path": null,
     "manual_retail": true
@@ -34,8 +34,8 @@
     "category": "Dia de Muertos",
     "supplier": "Supplier C",
     "cost": 45,
-    "wholesale": 0,
-    "retail": null,
+    "wholesale": 70,
+    "retail": 85,
     "photo_path": null,
     "manual_retail": false
   }

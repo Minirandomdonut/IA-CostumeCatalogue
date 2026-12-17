@@ -31,8 +31,32 @@ class Product:
         product._manual_retail = d['manual_retail']
         return product
 
+    def name(self):
+        return self._name
+
     def category(self):
         return self._category
+
+    def supplier(self):
+        return self._supplier
+
+    def wholesale(self):
+        return self._wholesale
+
+    def photo_path(self):
+        return self._photo_path
+
+    def set_name(self, value):
+        self._name = value
+
+    def set_category(self, value):
+        self._category = value
+
+    def set_supplier(self, value):
+        self._supplier = value
+
+    def set_photo_path(self, value):
+        self._photo_path = value
 
     def set_cost(self, value):
         self._cost = value
@@ -64,6 +88,9 @@ class Catalogue:
         self._products.append(product)
         self._pricing.compute(product)
 
+    def restore(self, product):
+        self._products.append(product)
+
     def delete(self, product):
         self._products.remove(product)
 
@@ -78,7 +105,14 @@ class Catalogue:
             else:
                 product.set_retail(changes["retail"])
                 product.set_manual_retail(True)
-        # Other changes can be added when the UI exists
+        if "name" in changes:
+            product.set_name(changes["name"])
+        if "category" in changes:
+            product.set_category(changes["category"])
+        if "supplier" in changes:
+            product.set_supplier(changes["supplier"])
+        if "photo_path" in changes:
+            product.set_photo_path(changes["photo_path"])
 
     def get_category(self, name):
         result = []
@@ -105,5 +139,5 @@ class Storage:
             data = json.load(f)
         catalogue = Catalogue()
         for d in data:
-            catalogue.add(Product.from_dict(d))
+            catalogue.restore(Product.from_dict(d))
         return catalogue
