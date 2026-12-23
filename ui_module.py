@@ -1,8 +1,10 @@
+import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from PIL import Image, ImageTk
 from catalogue_module import Storage, Product
 from search_module import SearchModule
+from export_module import ExportModule
 
 FONT = ("Helvetica", 12)
 TITLE_FONT = ("Helvetica", 16, "bold")
@@ -58,7 +60,7 @@ class UI:
 
     def _open_export(self):
         window = self._new_window("Export price list")
-        tk.Label(window, text="Export screen (step 5)", font=FONT).pack(padx=40, pady=40)
+        ExportScreen(window, self._catalogue)
         self._return_to_menu(window)
 
     def mainloop(self):
@@ -144,6 +146,60 @@ class SearchScreen:
         form = ProductForm(self._window, self._catalogue, product)
         form.show()
         self._search()
+
+
+class ExportScreen:
+    def __init__(self, window, catalogue):
+        self._window = window
+        self._catalogue = catalogue
+        self._export_module = ExportModule(catalogue)
+        self._build()
+
+    def _build(self):
+        top = tk.Frame(self._window)
+        top.pack(padx=10, pady=10)
+        tk.Label(top, text="Category", font=FONT).pack(side="left")
+        self._category_box = ttk.Combobox(top, values=self._categories(), state="readonly", font=FONT, width=20)
+        self._category_box.pack(side="left", padx=10)
+        tk.Button(top, text="Export", font=FONT, command=self._export).pack(side="left")
+        hint = tk.Label(self._window, text="Writes a PDF with name, wholesale and retail", font=FONT)
+        hint.pack(anchor="w", padx=10)
+        self._message_label = tk.Label(self._window, text="", font=FONT, fg="red")
+        self._message_label.pack(anchor="w", padx=10)
+        self._result_label = tk.Label(self._window, text="", font=FONT, justify="left")
+        self._result_label.pack(anchor="w", padx=10, pady=10)
+        tk.Button(self._window, text="Back to menu", font=FONT, command=self._window.destroy).pack(pady=10)
+
+    def _categories(self):
+        categories = []
+        for product in self._catalogue.products():
+            category = product.category()
+            if category != "" and category not in categories:
+                categories.append(category)
+        categories.sort()
+        return categories
+
+    def _export(self):
+        self._message_label.config(text="")
+        self._result_label.config(text="", bg=self._window.cget("bg"))
+        category = self._category_box.get()
+        if category == "":
+            self._message_label.config(text="Choose a category first")
+            return
+        if not self._catalogue.get_category(category):
+            self._message_label.config(text=f"No products in {category}")
+            return
+        default_name = "precios_" + category.lower().replace(" ", "_") + ".pdf"
+        path = filedialog.asksaveasfilename(parent=self._window, initialfile=default_name, defaultextension=".pdf", filetypes=[("PDF", "*.pdf")])
+        if not path:
+            return
+        try:
+            count = self._export_module.export_pdf(category, path)
+        except OSError:
+            self._message_label.config(text="Could not save the PDF there")
+            return
+        file_name = os.path.basename(path)
+        self._result_label.config(text=f"Saved: {file_name}\n{count} products - current prices", bg="#e8e8e8")
 
 
 class CatalogueBrowser:
