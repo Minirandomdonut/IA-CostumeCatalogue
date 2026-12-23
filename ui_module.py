@@ -5,6 +5,7 @@ from PIL import Image, ImageTk
 from catalogue_module import Storage, Product
 from search_module import SearchModule
 from export_module import ExportModule
+from import_module import ImportModule
 
 FONT = ("Helvetica", 12)
 TITLE_FONT = ("Helvetica", 16, "bold")
@@ -55,7 +56,7 @@ class UI:
 
     def _open_import(self):
         window = self._new_window("Import Excel list")
-        tk.Label(window, text="Import screen (step 6)", font=FONT).pack(padx=40, pady=40)
+        ImportScreen(window, self._catalogue)
         self._return_to_menu(window)
 
     def _open_export(self):
@@ -202,6 +203,136 @@ class ExportScreen:
         self._result_label.config(text=f"Saved: {file_name}\n{count} products - current prices", bg="#e8e8e8")
 
 
+class ImportScreen:
+    def __init__(self, window, catalogue):
+        self._window = window
+        self._catalogue = catalogue
+        self._import_module = ImportModule(catalogue)
+        self._path = ""
+        self._sheet = ""
+        self._rows = {}
+        self._build()
+
+    def _build(self):
+        file_row = tk.Frame(self._window)
+        file_row.pack(anchor="w", padx=10, pady=10)
+        tk.Button(file_row, text="Choose file...", font=FONT, command=self._choose_file).pack(side="left")
+        self._file_label = tk.Label(file_row, text="no file chosen", font=FONT)
+        self._file_label.pack(side="left", padx=10)
+        sheet_row = tk.Frame(self._window)
+        sheet_row.pack(anchor="w", padx=10)
+        tk.Label(sheet_row, text="Sheet", font=FONT).pack(side="left")
+        self._sheet_box = ttk.Combobox(sheet_row, values=[], state="readonly", font=FONT, width=15)
+        self._sheet_box.pack(side="left", padx=10)
+        tk.Button(sheet_row, text="Import", font=FONT, command=self._import).pack(side="left")
+        self._message_label = tk.Label(self._window, text="", font=FONT, fg="red")
+        self._message_label.pack(anchor="w", padx=10)
+        self._summary_label = tk.Label(self._window, text="", font=FONT)
+        self._summary_label.pack(anchor="w", padx=10)
+        frame = tk.Frame(self._window)
+        frame.pack(fill="both", expand=True, padx=10)
+        self._tree = ttk.Treeview(frame, columns=("row", "name", "cost", "problem"), show="headings", height=10)
+        self._column("row", "Row", 50)
+        self._column("name", "Name", 260)
+        self._column("cost", "Cost", 80)
+        self._column("problem", "Problem", 220)
+        scrollbar = tk.Scrollbar(frame, command=self._tree.yview)
+        self._tree.config(yscrollcommand=scrollbar.set)
+        self._tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        buttons = tk.Frame(self._window)
+        buttons.pack(pady=10)
+        tk.Button(buttons, text="Fix selected", font=FONT, command=self._fix).pack(side="left", padx=5)
+        tk.Button(buttons, text="Skip selected", font=FONT, command=self._skip).pack(side="left", padx=5)
+        tk.Button(buttons, text="Back to menu", font=FONT, command=self._window.destroy).pack(side="left", padx=5)
+
+    def _column(self, key, heading, width):
+        self._tree.heading(key, text=heading)
+        self._tree.column(key, width=width)
+
+    def _choose_file(self):
+        path = filedialog.askopenfilename(parent=self._window, filetypes=[("Excel 97-2003", "*.xls")])
+        if not path:
+            return
+        sheets = self._import_module.sheet_names(path)
+        if not sheets:
+            self._message_label.config(text="Could not open this file")
+            return
+        self._message_label.config(text="")
+        self._path = path
+        self._file_label.config(text=os.path.basename(path))
+        self._sheet_box.config(values=sheets)
+        self._sheet_box.set(sheets[0])
+
+    def _import(self):
+        self._message_label.config(text="")
+        if self._path == "":
+            self._message_label.config(text="Choose a file first")
+            return
+        sheet = self._sheet_box.get()
+        before = len(self._catalogue.products())
+        review_list = self._import_module.import_file(self._path, sheet)
+        for row_id in self._tree.get_children():
+            self._tree.delete(row_id)
+        self._rows = {}
+        self._summary_label.config(text="")
+        if review_list and review_list[0][0] == 0:
+            self._message_label.config(text=review_list[0][3])
+            return
+        self._sheet = sheet
+        new_products = self._catalogue.products()[before:]
+        manual = 0
+        for product in new_products:
+            if product.manual_retail():
+                manual = manual + 1
+        self._summary_label.config(text=f"{len(new_products)} rows imported - {len(review_list)} to review - {manual} manual retails")
+        for entry in review_list:
+            values = (entry[0], entry[1], self._cost_text(entry[2]), entry[3])
+            row_id = self._tree.insert("", "end", values=values)
+            self._rows[row_id] = entry
+
+    def _cost_text(self, cost):
+        if isinstance(cost, float):
+            text = f"{cost:g}"
+        else:
+            text = str(cost)
+        return text
+
+    def _selected_row(self):
+        selection = self._tree.selection()
+        if not selection:
+            self._message_label.config(text="Select a row first")
+            return None
+        self._message_label.config(text="")
+        row_id = selection[0]
+        return row_id
+
+    def _fix(self):
+        row_id = self._selected_row()
+        if row_id is None:
+            return
+        entry = self._rows[row_id]
+        name = entry[1]
+        if name == "(empty)":
+            name = ""
+        before = len(self._catalogue.products())
+        form = ProductForm(self._window, self._catalogue, None)
+        form.prefill(name, self._sheet, self._cost_text(entry[2]))
+        form.show()
+        if len(self._catalogue.products()) > before:
+            self._remove_row(row_id)
+
+    def _skip(self):
+        row_id = self._selected_row()
+        if row_id is None:
+            return
+        self._remove_row(row_id)
+
+    def _remove_row(self, row_id):
+        self._tree.delete(row_id)
+        del self._rows[row_id]
+
+
 class CatalogueBrowser:
     def __init__(self, window, catalogue):
         self._window = window
@@ -346,6 +477,11 @@ class ProductForm:
         self._photo_path = self._product.photo_path()
         if self._photo_path is not None:
             self._show_photo()
+
+    def prefill(self, name, category, cost):
+        self._name_entry.insert(0, name)
+        self._category_entry.insert(0, category)
+        self._cost_entry.insert(0, cost)
 
     def _choose_photo(self):
         path = filedialog.askopenfilename(parent=self._window, filetypes=[("Images", "*.jpg *.jpeg *.png *.gif")])

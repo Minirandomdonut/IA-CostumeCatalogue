@@ -37,6 +37,14 @@ class ImportModule:
                     product.set_manual_retail(True)
         return self._review_list
 
+    def sheet_names(self, path):
+        try:
+            workbook = xlrd.open_workbook(path)
+        except (FileNotFoundError, xlrd.XLRDError):
+            return []
+        names = workbook.sheet_names()
+        return names
+
     def _is_number(self, value):
         try:
             return float(value) > 0
