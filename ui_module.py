@@ -1,8 +1,11 @@
 import tkinter as tk
-from catalogue_module import Storage
+from tkinter import filedialog, messagebox, ttk
+from PIL import Image, ImageTk
+from catalogue_module import Storage, Product
 
 FONT = ("Helvetica", 12)
 TITLE_FONT = ("Helvetica", 16, "bold")
+PHOTO_SIZE = 140
 
 class UI:
     def __init__(self):
@@ -43,7 +46,7 @@ class UI:
 
     def _open_catalogue(self):
         window = self._new_window("Manage catalogue")
-        tk.Label(window, text="Catalogue browser (step 3)", font=FONT).pack(padx=40, pady=40)
+        CatalogueBrowser(window, self._catalogue)
         self._return_to_menu(window)
 
     def _open_import(self):
@@ -58,3 +61,226 @@ class UI:
 
     def mainloop(self):
         self._root.mainloop()
+
+class CatalogueBrowser:
+    def __init__(self, window, catalogue):
+        self._window = window
+        self._catalogue = catalogue
+        self._rows = {}
+        self._build()
+        self._refresh()
+
+    def _build(self):
+        style = ttk.Style()
+        style.configure("Treeview", font=FONT, rowheight=26)
+        style.configure("Treeview.Heading", font=FONT)
+        add_button = tk.Button(self._window, text="+ Add product", font=FONT, command=self._add)
+        add_button.pack(anchor="w", padx=10, pady=10)
+        frame = tk.Frame(self._window)
+        frame.pack(fill="both", expand=True, padx=10)
+        self._tree = ttk.Treeview(frame, columns=("name", "cost", "pw", "pr"), show="headings", height=15)
+        self._column("name", "Name", 320)
+        self._column("cost", "Cost", 80)
+        self._column("pw", "Pw", 80)
+        self._column("pr", "Pr", 80)
+        scrollbar = tk.Scrollbar(frame, command=self._tree.yview)
+        self._tree.config(yscrollcommand=scrollbar.set)
+        self._tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self._tree.bind("<Double-1>", self._on_double_click)
+        note = tk.Label(self._window, text="* manually set retail", font=FONT)
+        note.pack(anchor="w", padx=10)
+        self._message_label = tk.Label(self._window, text="", font=FONT, fg="red")
+        self._message_label.pack(anchor="w", padx=10)
+        buttons = tk.Frame(self._window)
+        buttons.pack(pady=10)
+        tk.Button(buttons, text="Edit", font=FONT, command=self._edit).pack(side="left", padx=5)
+        tk.Button(buttons, text="Delete", font=FONT, command=self._delete).pack(side="left", padx=5)
+        tk.Button(buttons, text="Back to menu", font=FONT, command=self._window.destroy).pack(side="left", padx=5)
+
+    def _column(self, key, heading, width):
+        self._tree.heading(key, text=heading)
+        self._tree.column(key, width=width)
+
+    def _refresh(self):
+        for row_id in self._tree.get_children():
+            self._tree.delete(row_id)
+        self._rows = {}
+        for product in self._catalogue.products():
+            retail = f"{product.retail():g}"
+            if product.manual_retail():
+                retail = retail + "*"
+            values = (product.name(), f"{product.cost():g}", f"{product.wholesale():g}", retail)
+            row_id = self._tree.insert("", "end", values=values)
+            self._rows[row_id] = product
+        self._message_label.config(text="")
+
+    def _selected(self):
+        selection = self._tree.selection()
+        if not selection:
+            self._message_label.config(text="Select a product first")
+            return None
+        product = self._rows[selection[0]]
+        return product
+
+    def _add(self):
+        form = ProductForm(self._window, self._catalogue, None)
+        form.show()
+        self._refresh()
+
+    def _edit(self):
+        product = self._selected()
+        if product is None:
+            return
+        form = ProductForm(self._window, self._catalogue, product)
+        form.show()
+        self._refresh()
+
+    def _on_double_click(self, event):
+        self._edit()
+
+    def _delete(self):
+        product = self._selected()
+        if product is None:
+            return
+        answer = messagebox.askyesno("Delete product", f"Delete {product.name()}?", parent=self._window)
+        if answer:
+            self._catalogue.delete(product)
+            self._refresh()
+
+
+class ProductForm:
+    def __init__(self, parent, catalogue, product):
+        self._parent = parent
+        self._catalogue = catalogue
+        self._product = product
+        self._photo_path = None
+        self._photo = None
+        self._window = tk.Toplevel(parent)
+        self._window.title("Product view / edit")
+        self._window.grab_set()
+        self._build()
+        if product is not None:
+            self._fill()
+
+    def _build(self):
+        self._photo_label = tk.Label(self._window, text="no photo", font=FONT, width=14, height=6, relief="groove")
+        self._photo_label.grid(row=0, column=0, rowspan=4, padx=10, pady=10)
+        photo_button = tk.Button(self._window, text="Choose photo...", font=FONT, command=self._choose_photo)
+        photo_button.grid(row=4, column=0, padx=10)
+        self._name_entry = self._entry(0, "Name")
+        self._category_entry = self._entry(1, "Category")
+        self._supplier_entry = self._entry(2, "Supplier")
+        self._cost_entry = self._entry(3, "Supplier cost")
+        tk.Label(self._window, text="Wholesale (auto)", font=FONT).grid(row=5, column=1, sticky="w", pady=(15, 0))
+        self._wholesale_label = tk.Label(self._window, text="computed on save", font=FONT)
+        self._wholesale_label.grid(row=5, column=2, sticky="w", pady=(15, 0))
+        self._retail_entry = self._entry(6, "Retail")
+        self._hint_label = tk.Label(self._window, text="Empty = formula price, a value = manual (*)", font=FONT)
+        self._hint_label.grid(row=7, column=1, columnspan=2, sticky="w", padx=10)
+        self._error_label = tk.Label(self._window, text="", font=FONT, fg="red")
+        self._error_label.grid(row=8, column=1, columnspan=2, sticky="w", padx=10)
+        save_button = tk.Button(self._window, text="Save changes", font=FONT, command=self._save)
+        save_button.grid(row=9, column=1, pady=15)
+        back_button = tk.Button(self._window, text="Back", font=FONT, command=self._window.destroy)
+        back_button.grid(row=9, column=2, pady=15)
+        self._window.bind("<Return>", self._on_enter)
+
+    def _entry(self, row, caption):
+        tk.Label(self._window, text=caption, font=FONT).grid(row=row, column=1, sticky="w", padx=10)
+        entry = tk.Entry(self._window, font=FONT, width=28)
+        entry.grid(row=row, column=2, padx=10, pady=4)
+        return entry
+
+    def _fill(self):
+        self._name_entry.insert(0, self._product.name())
+        self._category_entry.insert(0, self._product.category())
+        self._supplier_entry.insert(0, self._product.supplier())
+        self._cost_entry.insert(0, f"{self._product.cost():g}")
+        self._wholesale_label.config(text=f"{self._product.wholesale():g}")
+        if self._product.manual_retail():
+            self._retail_entry.insert(0, f"{self._product.retail():g}")
+            self._hint_label.config(text="* Manual price. Empty = formula price")
+        else:
+            self._hint_label.config(text=f"Formula price now: {self._product.retail():g}. A value = manual (*)")
+        self._photo_path = self._product.photo_path()
+        if self._photo_path is not None:
+            self._show_photo()
+
+    def _choose_photo(self):
+        path = filedialog.askopenfilename(parent=self._window, filetypes=[("Images", "*.jpg *.jpeg *.png *.gif")])
+        if path == "":
+            return
+        self._photo_path = path
+        self._show_photo()
+
+    def _show_photo(self):
+        try:
+            image = Image.open(self._photo_path)
+        except OSError:
+            self._photo_label.config(text="photo not found", image="")
+            return
+        image.thumbnail((PHOTO_SIZE, PHOTO_SIZE))
+        self._photo = ImageTk.PhotoImage(image)
+        self._photo_label.config(image=self._photo, width=PHOTO_SIZE, height=PHOTO_SIZE)
+
+    def _on_enter(self, event):
+        self._save()
+
+    def _save(self):
+        name = self._name_entry.get().strip()
+        category = self._category_entry.get().strip()
+        supplier = self._supplier_entry.get().strip()
+        cost = self._read_number(self._cost_entry.get())
+        retail_text = self._retail_entry.get().strip()
+        if name == "":
+            self._error_label.config(text="Name must not be empty")
+            return
+        if cost is None:
+            self._error_label.config(text="Cost must be a positive number")
+            return
+        retail = None
+        if retail_text != "":
+            retail = self._read_number(retail_text)
+            if retail is None:
+                self._error_label.config(text="Retail must be a positive number or empty")
+                return
+        if self._product is None:
+            product = Product(name, category, supplier, cost, self._photo_path, retail)
+            self._catalogue.add(product)
+        else:
+            changes = self._changes(name, category, supplier, cost, retail)
+            self._catalogue.edit(self._product, changes)
+        self._window.destroy()
+
+    def _read_number(self, text):
+        try:
+            value = float(text)
+        except ValueError:
+            return None
+        if value <= 0:
+            return None
+        return value
+
+    def _changes(self, name, category, supplier, cost, retail):
+        changes = {}
+        if name != self._product.name():
+            changes["name"] = name
+        if category != self._product.category():
+            changes["category"] = category
+        if supplier != self._product.supplier():
+            changes["supplier"] = supplier
+        if cost != self._product.cost():
+            changes["cost"] = cost
+        current_retail = None
+        if self._product.manual_retail():
+            current_retail = self._product.retail()
+        if retail != current_retail:
+            changes["retail"] = retail
+        if self._photo_path != self._product.photo_path():
+            changes["photo_path"] = self._photo_path
+        return changes
+
+    def show(self):
+        self._parent.wait_window(self._window)
+        self._parent.grab_set()
