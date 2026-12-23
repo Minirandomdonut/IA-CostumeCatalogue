@@ -1,4 +1,5 @@
 from fpdf import FPDF
+from pricing_module import number_text
 
 class ExportModule:
     def __init__(self, catalogue):
@@ -19,7 +20,7 @@ class ExportModule:
         self._write_row(pdf, "Product", "Wholesale", "Retail")
         pdf.set_font("Helvetica", size=12)
         for product in products:
-            self._write_row(pdf, product.name(), f"{product.wholesale():g}", f"{product.retail():g}")
+            self._write_row(pdf, product.name(), number_text(product.wholesale()), number_text(product.retail()))
         pdf.output(path)
         count = len(products)
         return count

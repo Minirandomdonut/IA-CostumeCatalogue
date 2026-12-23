@@ -8,3 +8,11 @@ class PricingModule:
             pr = math.ceil(pr / 5) * 5
             product.set_retail(pr)
         product.set_wholesale(pw)
+
+
+def number_text(value):
+    if value == int(value):
+        text = str(int(value))
+    else:
+        text = str(value)
+    return text

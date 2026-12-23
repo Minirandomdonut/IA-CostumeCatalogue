@@ -10,7 +10,10 @@ class SearchModule:
     def search(self, query):
         matches = []
         for product in self._catalogue.products():
-            score = SequenceMatcher(None, query.lower(), product.name().lower()).ratio()
+            name = product.name().lower()
+            score = SequenceMatcher(None, query.lower(), name).ratio()
+            if query.lower() in name:
+                score = 1
             if score >= THRESHOLD:
                 matches.append((product, score))
         matches.sort(key=lambda match: match[1], reverse=True)

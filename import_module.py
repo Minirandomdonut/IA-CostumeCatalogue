@@ -47,6 +47,6 @@ class ImportModule:
 
     def _is_number(self, value):
         try:
-            return float(value) > 0
+            return 0 < float(value) < float("inf")
         except (ValueError, TypeError):
             return False

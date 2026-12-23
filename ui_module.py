@@ -1,9 +1,10 @@
 import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-from PIL import Image, ImageTk
+from PIL import Image, ImageOps, ImageTk
 from catalogue_module import Storage, Product
 from search_module import SearchModule
+from pricing_module import number_text
 from export_module import ExportModule
 from import_module import ImportModule
 
@@ -122,8 +123,8 @@ class SearchScreen:
             photo_label = tk.Label(self._results_frame, image=photo)
             self._photos.append(photo)
         name_label = tk.Label(self._results_frame, text=product.name(), font=FONT, width=30, anchor="w")
-        pw_label = tk.Label(self._results_frame, text=f"{product.wholesale():g}", font=FONT, width=8)
-        pr_label = tk.Label(self._results_frame, text=f"{product.retail():g}", font=FONT, width=8)
+        pw_label = tk.Label(self._results_frame, text=number_text(product.wholesale()), font=FONT, width=8)
+        pr_label = tk.Label(self._results_frame, text=number_text(product.retail()), font=FONT, width=8)
         labels = [photo_label, name_label, pw_label, pr_label]
         column = 0
         for label in labels:
@@ -139,6 +140,7 @@ class SearchScreen:
             image = Image.open(path)
         except OSError:
             return None
+        image = ImageOps.exif_transpose(image)
         image.thumbnail((THUMB_SIZE, THUMB_SIZE))
         photo = ImageTk.PhotoImage(image)
         return photo
@@ -200,7 +202,7 @@ class ExportScreen:
             self._message_label.config(text="Could not save the PDF there")
             return
         file_name = os.path.basename(path)
-        self._result_label.config(text=f"Saved: {file_name}\n{count} products - current prices", bg="#e8e8e8")
+        self._result_label.config(text=f"Saved: {file_name}\n{count} products - current prices", bg="#e8e8e8", fg="black")
 
 
 class ImportScreen:
@@ -293,7 +295,7 @@ class ImportScreen:
 
     def _cost_text(self, cost):
         if isinstance(cost, float):
-            text = f"{cost:g}"
+            text = number_text(cost)
         else:
             text = str(cost)
         return text
@@ -378,10 +380,10 @@ class CatalogueBrowser:
             self._tree.delete(row_id)
         self._rows = {}
         for product in self._catalogue.products():
-            retail = f"{product.retail():g}"
+            retail = number_text(product.retail())
             if product.manual_retail():
                 retail = retail + "*"
-            values = (product.name(), f"{product.cost():g}", f"{product.wholesale():g}", retail)
+            values = (product.name(), number_text(product.cost()), number_text(product.wholesale()), retail)
             row_id = self._tree.insert("", "end", values=values)
             self._rows[row_id] = product
         self._message_label.config(text="")
@@ -467,13 +469,13 @@ class ProductForm:
         self._name_entry.insert(0, self._product.name())
         self._category_entry.insert(0, self._product.category())
         self._supplier_entry.insert(0, self._product.supplier())
-        self._cost_entry.insert(0, f"{self._product.cost():g}")
-        self._wholesale_label.config(text=f"{self._product.wholesale():g}")
+        self._cost_entry.insert(0, number_text(self._product.cost()))
+        self._wholesale_label.config(text=number_text(self._product.wholesale()))
         if self._product.manual_retail():
-            self._retail_entry.insert(0, f"{self._product.retail():g}")
+            self._retail_entry.insert(0, number_text(self._product.retail()))
             self._hint_label.config(text="* Manual price. Empty = formula price")
         else:
-            self._hint_label.config(text=f"Formula price now: {self._product.retail():g}. A value = manual (*)")
+            self._hint_label.config(text="Formula price now: " + number_text(self._product.retail()) + ". A value = manual (*)")
         self._photo_path = self._product.photo_path()
         if self._photo_path is not None:
             self._show_photo()
@@ -494,8 +496,9 @@ class ProductForm:
         try:
             image = Image.open(self._photo_path)
         except OSError:
-            self._photo_label.config(text="photo not found", image="")
+            self._photo_label.config(text="photo not found", image="", width=14, height=6)
             return
+        image = ImageOps.exif_transpose(image)
         image.thumbnail((PHOTO_SIZE, PHOTO_SIZE))
         self._photo = ImageTk.PhotoImage(image)
         self._photo_label.config(image=self._photo, width=PHOTO_SIZE, height=PHOTO_SIZE)
@@ -534,7 +537,7 @@ class ProductForm:
             value = float(text)
         except ValueError:
             return None
-        if value <= 0:
+        if not 0 < value < float("inf"):
             return None
         return value
 
