@@ -2,10 +2,12 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from PIL import Image, ImageTk
 from catalogue_module import Storage, Product
+from search_module import SearchModule
 
 FONT = ("Helvetica", 12)
 TITLE_FONT = ("Helvetica", 16, "bold")
 PHOTO_SIZE = 140
+THUMB_SIZE = 40
 
 class UI:
     def __init__(self):
@@ -41,7 +43,7 @@ class UI:
 
     def _open_search(self):
         window = self._new_window("Search product")
-        tk.Label(window, text="Search screen (step 4)", font=FONT).pack(padx=40, pady=40)
+        SearchScreen(window, self._catalogue)
         self._return_to_menu(window)
 
     def _open_catalogue(self):
@@ -61,6 +63,88 @@ class UI:
 
     def mainloop(self):
         self._root.mainloop()
+
+class SearchScreen:
+    def __init__(self, window, catalogue):
+        self._window = window
+        self._catalogue = catalogue
+        self._search_module = SearchModule(catalogue)
+        self._photos = []
+        self._build()
+
+    def _build(self):
+        top = tk.Frame(self._window)
+        top.pack(padx=10, pady=10)
+        self._query_entry = tk.Entry(top, font=FONT, width=30)
+        self._query_entry.pack(side="left")
+        self._query_entry.bind("<Return>", self._on_enter)
+        tk.Button(top, text="Search", font=FONT, command=self._search).pack(side="left", padx=10)
+        self._message_label = tk.Label(self._window, text="", font=FONT, fg="red")
+        self._message_label.pack(anchor="w", padx=10)
+        self._results_frame = tk.Frame(self._window)
+        self._results_frame.pack(fill="x", padx=10)
+        hint = tk.Label(self._window, text="Click a result to open the product view", font=FONT)
+        hint.pack(anchor="w", padx=10, pady=5)
+        tk.Button(self._window, text="Back to menu", font=FONT, command=self._window.destroy).pack(pady=10)
+        self._query_entry.focus_set()
+
+    def _on_enter(self, event):
+        self._search()
+
+    def _search(self):
+        for widget in self._results_frame.winfo_children():
+            widget.destroy()
+        self._photos = []
+        self._message_label.config(text="")
+        query = self._query_entry.get().strip()
+        if query == "":
+            self._message_label.config(text="Type a product name")
+            return
+        matches = self._search_module.search(query)
+        if not matches:
+            self._message_label.config(text="No matches found")
+            return
+        tk.Label(self._results_frame, text="Pw", font=FONT).grid(row=0, column=2)
+        tk.Label(self._results_frame, text="Pr", font=FONT).grid(row=0, column=3)
+        row = 1
+        for match in matches:
+            self._show_result(match[0], row)
+            row = row + 1
+
+    def _show_result(self, product, row):
+        photo = self._thumbnail(product.photo_path())
+        if photo is None:
+            photo_label = tk.Label(self._results_frame, text="no photo", font=FONT)
+        else:
+            photo_label = tk.Label(self._results_frame, image=photo)
+            self._photos.append(photo)
+        name_label = tk.Label(self._results_frame, text=product.name(), font=FONT, width=30, anchor="w")
+        pw_label = tk.Label(self._results_frame, text=f"{product.wholesale():g}", font=FONT, width=8)
+        pr_label = tk.Label(self._results_frame, text=f"{product.retail():g}", font=FONT, width=8)
+        labels = [photo_label, name_label, pw_label, pr_label]
+        column = 0
+        for label in labels:
+            label.grid(row=row, column=column, padx=5, pady=3)
+            label.config(cursor="hand2")
+            label.bind("<Button-1>", lambda event: self._open_product(product))
+            column = column + 1
+
+    def _thumbnail(self, path):
+        if not path:
+            return None
+        try:
+            image = Image.open(path)
+        except OSError:
+            return None
+        image.thumbnail((THUMB_SIZE, THUMB_SIZE))
+        photo = ImageTk.PhotoImage(image)
+        return photo
+
+    def _open_product(self, product):
+        form = ProductForm(self._window, self._catalogue, product)
+        form.show()
+        self._search()
+
 
 class CatalogueBrowser:
     def __init__(self, window, catalogue):

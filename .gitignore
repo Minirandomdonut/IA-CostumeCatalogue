@@ -23,10 +23,12 @@ __pycache__/
 *.pyc
 .DS_Store
 
-# Temporary dev harness (SC3 checks; not part of the submission)
-dev_harness.py
+# Temporary dev harnesses (milestone checks; not part of the submission)
+harnesses/
+precios_*.pdf
 
 # Working notes between sessions: never publish
+notes/
 *_corrections.md
 
 # Test 12 answer key: contains real cost prices
@@ -34,3 +36,16 @@ test12_answer_key.md
 
 # Development log handed to the writing chat as a file: never publish
 DEVLOG_criterion_D.md
+
+# Criterion C package (PDF and table images) and status notes: assessed work, never publish
+criterion_c/
+IA_status_*.md
+
+# Superseded files archived 2026-12-11 (old IA PDF, finished Import guide)
+archive_superseded_2026-12-11/
+
+# Writing style guide: contains extracts of assessed work, never publish
+Victors_Writing_Voice_Technical_Style_Guide.md
+
+# Code style guide: contains extracts of exam answers, never publish
+Victors_Code_Style_Guide.md
