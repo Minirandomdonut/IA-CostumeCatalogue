@@ -167,23 +167,23 @@ def build_catalogue_browser():
     s = Screen(*PORTRAIT, title="Manage catalogue")
     s.button(INNER_X, PY + 52, 120, "+ Add product", h=26)
 
+    # Rev 2026-12-23: one Edit/Delete pair under the list (select a row first,
+    # or double-click it) instead of E/D buttons on each of ~1,900 rows.
     tx, ty = INNER_X, PY + 100
-    widths = [150, 55, 50, 55, 90]
+    widths = [200, 70, 70, 70]
     rows = [
-        ["Catrina clasica", "250", "365", "420", None],
-        ["Calabaza LED", "120", "175", "205", None],
-        ["Guirnalda bruja", "199", "290", "335", None],
-        ["Corona calaveras", "275", "400", "440*", None],
-        ["Velas negras x12", "85", "125", "145", None],
+        ["Catrina clasica", "250", "365", "420"],
+        ["Calabaza LED", "120", "175", "205"],
+        ["Guirnalda bruja", "199", "290", "335"],
+        ["Corona calaveras", "275", "400", "440*"],
+        ["Velas negras x12", "85", "125", "145"],
     ]
-    bottom = s.table(tx, ty, widths, ["Name", "Cost", "Pw", "Pr", "Actions"], rows)
-    ax = tx + sum(widths[:-1])
-    for i in range(len(rows)):
-        ry = ty + 24 + i * 30 + 6
-        s.mini_button(ax + 10, ry, "E")
-        s.mini_button(ax + 38, ry, "D")
+    bottom = s.table(tx, ty, widths, ["Name", "Cost", "Pw", "Pr"], rows)
+    s.rect(tx, ty + 24 + 3 * 30, sum(widths), 30, dashed=True)
     s.scrollbar(tx + sum(widths), ty, bottom - ty)
-    s.small(tx, bottom + 18, "* manually set retail")
+    s.small(tx, bottom + 18, "* manually set retail - select a row, or double-click to edit")
+    s.button(INNER_X + 60, bottom + 40, 120, "Edit", h=26)
+    s.button(INNER_X + 220, bottom + 40, 120, "Delete", h=26)
 
     back_to_menu(s)
     return s
@@ -227,8 +227,6 @@ def build_search():
     results = [
         ("Catrina clasica", "365", "420"),
         ("Catrina charra", "450", "520"),
-        ("Calavera catrina LED", "215", "250"),
-        ("Catrina mini", "90", "105"),
     ]
     rw, rh = 410, 40
     for name, pw_, pr_ in results:
@@ -257,11 +255,12 @@ def build_import_review():
     s.small(INNER_X, PY + 152, "47 rows imported - 3 to review - 12 manual retails")
 
     tx, ty = INNER_X, PY + 176
-    widths = [40, 165, 65, 140]
+    # Rev 2026-12-23: problem messages as the import module writes them.
+    widths = [36, 150, 60, 184]
     rows = [
-        ["2", "(oro, plata, morado...)", "OFERTA", "cost not a number"],
+        ["2", "(oro, plata, morado...)", "OFERTA", "cost missing or not a number"],
         ["6", "(empty)", "420", "name missing"],
-        ["14", "HALLOWEEN ACC. 2020", "(empty)", "cost missing"],
+        ["14", "HALLOWEEN ACC. 2020", "(empty)", "cost missing or not a number"],
     ]
     bottom = s.table(tx, ty, widths, ["Row", "Name", "Cost", "Problem"], rows)
 

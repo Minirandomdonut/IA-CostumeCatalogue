@@ -75,6 +75,7 @@ The program addresses this by providing:
 ### Search
 
 * Fuzzy matching with `difflib`, at a similarity threshold of 0.70.
+* A query found inside a product name (for example "catrina") counts as a full match.
 * Results sorted by similarity, then capped at the four best matches.
 * Read-only: searching never modifies the catalogue.
 * Results show the product photo, wholesale price and retail price.
@@ -99,8 +100,9 @@ The program addresses this by providing:
 * `json`
 * `math.ceil`
 * `difflib.SequenceMatcher`
-* `openpyxl` / `xlrd`
-* PDF generation library
+* `xlrd` (reading the old `.xls` lists)
+* `fpdf2` (PDF price lists)
+* `Pillow` (JPG and PNG product photos)
 
 ---
 
@@ -138,7 +140,7 @@ tracks that sequence:
 | 18 | Search | 28 Sep 2026 |
 | 19 | Export | 30 Sep 2026 |
 | 20 | User interface | 7 Oct 2026 |
-| 21 | Testing — 15 planned tests | 15 Oct 2026 |
+| 21 | Testing — 18 planned tests | 15 Oct 2026 |
 | 22 | Client test — owner unaided, timed | 16 Oct 2026 |
 
 The design documents this code implements — flowcharts, class diagram, pseudocode and
@@ -153,6 +155,13 @@ Requires Python 3.
 ```bash
 git clone https://github.com/Minirandomdonut/IA-CostumeCatalogue.git
 cd IA-CostumeCatalogue
+pip install xlrd fpdf2 pillow
+```
+
+Tkinter comes with most Python installations (with Homebrew Python on macOS: `brew install python-tk`). Start the program with:
+
+```bash
+python3 main.py
 ```
 
 The catalogue file holding the real shop data is not part of this repository. To try the
@@ -166,7 +175,6 @@ cp sample_catalogue.json catalogue.json
 
 ## Future Improvements
 
-* Photo management directly inside the product form.
 * Undo for deletions.
 * Detection of duplicate products across imported sheets.
 * Price history, so past cost changes can be reviewed.

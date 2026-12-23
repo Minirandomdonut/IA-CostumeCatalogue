@@ -43,7 +43,7 @@ def build_search():
     in_query = c.io("Enter search query", cx, 110)                       # N2
     p_read = c.process("Read next product", cx, 185)                     # N3
     p_sim = process2(c, "Compute similarity",
-                     "query vs product name", cx, 262)                   # N4
+                     "1 if the query is inside the name", cx, 262)                   # N4
     d_score = c.decision("Score ≥ 0.70?", cx, 352)                  # N5
     d_more = c.decision("More products?", cx, 475)                       # N7
     p_sort = c.process("Sort matches by score", cx, 560)                 # N8

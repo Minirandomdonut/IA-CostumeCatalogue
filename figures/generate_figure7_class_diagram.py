@@ -20,6 +20,8 @@ STROKE = 1.5
 PAD_X = 12
 PAD_Y = 6
 
+SCREENS_BAND = 180
+
 OUT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -111,17 +113,17 @@ class Diagram:
 
 
 def build():
-    d = Diagram(1000, 760)
+    d = Diagram(1000, 930)
 
-    ui = d.class_box("UI", ["-screens"], ["+mainloop()"], cx=510, top=40)
+    ui = d.class_box("UI", ["-catalogue : Catalogue", "-storage : Storage"], ["+mainloop()"], cx=510, top=40)
     storage = d.class_box("Storage", [],
                           ["+save(catalogue)", "+load() Catalogue"],
                           cx=880, top=60)
     catalogue = d.class_box(
         "Catalogue",
         ["-products : list of Product", "-pricing : PricingModule"],
-        ["+add(product)", "+edit(product, changes)", "+delete(product)",
-         "+get_category(name)", "+products()"],
+        ["+add(product)", "+restore(product)", "+edit(product, changes)",
+         "+delete(product)", "+get_category(name)", "+products()"],
         cx=510, top=300)
     # Rev 2026-09-10 (Criterion D encapsulation fix): Product serializes itself
     # and exposes category(); Catalogue exposes products().
@@ -130,22 +132,28 @@ def build():
         ["-name : str", "-category : str", "-supplier : str", "-cost : float",
          "-wholesale : float", "-retail : float", "-manual_retail : bool",
          "-photo_path : str"],
-        ["+to_dict()", "+from_dict(data)", "+category()", "+cost()",
-         "+retail()", "+manual_retail()", "+set_cost(value)", "+set_wholesale(value)",
-         "+set_retail(value)", "+set_manual_retail(value)"],
+        ["+to_dict()", "+from_dict(data)", "+name()", "+category()",
+         "+supplier()", "+cost()", "+wholesale()", "+retail()",
+         "+manual_retail()", "+photo_path()", "+set_name(value)",
+         "+set_category(value)", "+set_supplier(value)", "+set_cost(value)",
+         "+set_wholesale(value)", "+set_retail(value)",
+         "+set_manual_retail(value)", "+set_photo_path(value)"],
         cx=880, top=280)
     search = d.class_box("SearchModule", [], ["+search(query) list"],
                          cx=150, top=300)
     export = d.class_box("ExportModule", [], ["+export_pdf(category, path)"],
                          cx=160, top=470)
+    # Rev 2026-12-11: Product lists every accessor (name, supplier, wholesale,
+    # photo_path and their setters); Catalogue.restore() lets Storage.load()
+    # rebuild the list without re-pricing.  PricingModule moved down to fit.
     # Rev 2026-09-13 (RoT 16-17): Catalogue owns the PricingModule and prices on
     # add / cost edit; Product shows its getters and setters; ImportModule keeps
     # the Catalogue it adds into and no longer calls pricing itself.
     imp = d.class_box("ImportModule",
                       ["-catalogue : Catalogue", "-review_list : list"],
-                      ["+import_file(path, sheet)"], cx=510, top=600)
+                      ["+import_file(path, sheet)", "+sheet_names(path) list"], cx=510, top=600)
     pricing = d.class_box("PricingModule", [], ["+compute(product)"],
-                          cx=880, top=660)
+                          cx=880, top=830)
 
     # 1. Catalogue "1" *-- "0..*" Product : contains (composition)
     hy = 350
@@ -161,14 +169,14 @@ def build():
     d.label(709, 200, "saves and loads", "start")
 
     # 3. Catalogue ..> PricingModule : calls on cost change
-    d.polyline([(catalogue["right"], 420), (710, 420), (710, 696),
-                (pricing["left"], 696)], dashed=True, arrow=True)
-    d.label(719, 650, "calls on add / cost change", "start")
+    d.polyline([(catalogue["right"], 420), (710, 420), (710, 866),
+                (pricing["left"], 866)], dashed=True, arrow=True)
+    d.label(719, 796, "calls on add / cost change", "start")
 
     # 4. PricingModule ..> Product : sets Pw and Pr
     d.polyline([(pricing["cx"], pricing["top"]),
                 (pricing["cx"], product["bottom"])], dashed=True, arrow=True)
-    d.label(pricing["cx"] + 9, 645, "sets Pw and Pr", "start")
+    d.label(pricing["cx"] + 9, 815, "sets Pw and Pr", "start")
 
     # 5. ImportModule ..> Catalogue : adds products
     d.polyline([(imp["cx"], imp["top"]), (imp["cx"], catalogue["bottom"])],
@@ -199,10 +207,28 @@ def build():
                 (export["left"], 506)], dashed=True, arrow=True)
     d.label(243, 62, "invokes")
 
-    d.polyline([(ui["left"], 55), (12, 55), (12, 720), (imp["cx"], 720),
+    low = imp["bottom"] + 25
+    d.polyline([(ui["left"], 55), (12, 55), (12, low), (imp["cx"], low),
                 (imp["cx"], imp["bottom"])], dashed=True, arrow=True)
-    d.label(261, 712, "invokes")
+    d.label(261, low - 8, "invokes")
 
+    # Rev 2026-12-23 (RoT 20): the five screen classes of ui_module.py sit in a
+    # band above; the original diagram is shifted down by SCREENS_BAND.
+    band = SCREENS_BAND
+    for name in ("lines", "shapes", "texts"):
+        parts = getattr(d, name)
+        setattr(d, name, [f'<g transform="translate(0,{band})">' + "".join(parts) + "</g>"])
+    d.height += band
+    d.shapes.append(f'<rect x="10" y="10" width="{d.width - 20}" height="{band - 30}" fill="none" '
+                    f'stroke="#000" stroke-width="{STROKE}" stroke-dasharray="3 3"/>')
+    d.text(22, 30, "ui_module.py: screens opened by UI", "start", bold=True)
+    d.class_box("SearchScreen", [], [], cx=110, top=50)
+    d.class_box("ExportScreen", [], [], cx=255, top=50)
+    d.class_box("ImportScreen", [], [], cx=400, top=50)
+    d.class_box("CatalogueBrowser", [], [], cx=565, top=50)
+    d.class_box("ProductForm", [], ["+show()", "+prefill(name, category, cost)"], cx=800, top=50)
+    d.polyline([(ui["cx"], band + ui["top"]), (ui["cx"], band - 20)], dashed=True, arrow=True)
+    d.label(ui["cx"] + 9, band + 20, "opens", "start")
     return d
 
 

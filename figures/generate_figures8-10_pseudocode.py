@@ -85,7 +85,12 @@ END FUNCTION"""
 SEARCH = """FUNCTION SEARCH(CATALOGUE, QUERY)
     MATCHES = empty list
     FOR EACH PRODUCT IN CATALOGUE.PRODUCTS
-        SCORE = SIMILARITY(LOWER(QUERY), LOWER(PRODUCT.NAME))
+        NAME = LOWER(PRODUCT.NAME)
+        SCORE = SIMILARITY(LOWER(QUERY), NAME)
+        // a query found inside the name ("catrina") counts as a full match
+        IF LOWER(QUERY) IS INSIDE NAME THEN
+            SCORE = 1
+        END IF
         IF SCORE >= 0.70 THEN
             APPEND (PRODUCT, SCORE) TO MATCHES
         END IF
@@ -101,7 +106,7 @@ IMPORT = """FUNCTION IMPORT_FILE(CATALOGUE, PATH, SHEET)
         IF EVERY CELL IN ROW IS EMPTY THEN
             SKIP TO NEXT ROW
         END IF
-        // IS_NUMBER is false for text, empty cells, zero and negative costs
+        // IS_NUMBER is false for text, empty cells, zero, negative and infinite costs
         IF ROW.NAME = EMPTY THEN
             APPEND (ROW, "name missing") TO REVIEW_LIST
         ELSE IF NOT IS_NUMBER(ROW.COST) THEN
